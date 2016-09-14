@@ -1,4 +1,3 @@
-'''
 # necessary imports for the workbook
 import pandas as pd
 import pandas.io.data
@@ -136,7 +135,44 @@ def calc_kdj():
     print stock_data['KDJ_mark']
     stock_data[['KDJ_K', 'KDJ_D', 'KDJ_J']].plot()
     plt.savefig('5104OS_07_21.png', bbox_inches='tight', dpi=300)
-calc_kdj()
+
+def calc_kdj_return():
+    start = datetime.datetime(2012, 1, 9)
+    end = datetime.datetime(2014, 3, 10)
+    stock_data = getStockDatal("IBM", start, end)
+    store_data(stock_data)
+    stock_data=get_data()
+    low_list = pd.rolling_min(stock_data['Low'], 9)
+    low_list.fillna(value=pd.expanding_min(stock_data['Low']), inplace=True)
+    high_list = pd.rolling_max(stock_data['High'], 9)
+    high_list.fillna(value=pd.expanding_max(stock_data['High']), inplace=True)
+    rsv = (stock_data['Close'] - low_list) / (high_list - low_list) * 100
+    stock_data['KDJ_K'] = pd.ewma(rsv, com=2)
+    stock_data['KDJ_D'] = pd.ewma(stock_data['KDJ_K'], com=2)
+    stock_data['KDJ_J'] = 3 * stock_data['KDJ_K'] - 2 * stock_data['KDJ_D']
+    #stock_data['KDJ_mark'] = ''
+    kdj_position = stock_data['KDJ_K'] > stock_data['KDJ_D']
+    stock_data.loc[kdj_position[(kdj_position == True) & (kdj_position.shift() == False)].index, 'KDJ_mark'] = 1
+    stock_data.loc[kdj_position[(kdj_position == False) & (kdj_position.shift() == True)].index, 'KDJ_mark'] = 0
+    stock1 = stock_data['KDJ_mark'].fillna(method='ffill').fillna(0)
+    stock_data['order'] = stock1
+    stock_data['PctChg'] = stock_data.Close.pct_change().shift(-1)
+    stock_data['cumDefault'] = (1 + stock_data.PctChg).cumprod() - 1
+    stock_data['ret'] = stock_data.PctChg * stock_data.order
+    stock_data['cumret0'] = (1 + stock_data.ret).cumprod() - 1
+
+    print stock1
+
+    ax1	=	plt.subplot2grid((3,1),	(0,0))
+    ax2	=	plt.subplot2grid((3,1),	(1,0))
+    ax3	=	plt.subplot2grid((3,1),	(2,0))
+    #stock_data[['KDJ_K', 'KDJ_D', 'KDJ_J']].plot()
+    stock_data[['cumret0']].plot(ax=ax1)
+    stock_data[['KDJ_K', 'KDJ_D', 'KDJ_J']].plot(ax=ax2)
+    stock_data[['cumDefault']].plot(ax=ax3)
+    plt.savefig('5104OS_07_22.png', bbox_inches='tight', dpi=300)
+
+calc_kdj_return()
 
 
 
